@@ -49,6 +49,18 @@ def shq(s):
     return "'" + s.replace("'", "'\"'\"'") + "'"
 
 
+def scrub(text, secret):
+    """把密码从任何回显里抹掉。
+
+    sudo 走的是 pty（get_pty=True），pty 默认开着 echo，往 stdin 写的密码会被
+    原样回显到 stdout，于是 `print(out)` 会把 NAS 密码明文刷到终端和日志里。
+    与其指望每处 print 都小心，不如在唯一的出口处统一擦掉。
+    """
+    if secret and secret in text:
+        text = text.replace(secret, "***")
+    return text
+
+
 def main():
     env_path = os.path.join(LOCAL, ".env")
     env = load_env(env_path)
@@ -72,7 +84,7 @@ def main():
             stdin.flush()
         out = stdout.read().decode("utf-8", "replace")
         err = stderr.read().decode("utf-8", "replace")
-        return stdout.channel.recv_exit_status(), out, err
+        return stdout.channel.recv_exit_status(), scrub(out, pwd), scrub(err, pwd)
 
     cli = paramiko.SSHClient()
     cli.set_missing_host_key_policy(paramiko.AutoAddPolicy())
