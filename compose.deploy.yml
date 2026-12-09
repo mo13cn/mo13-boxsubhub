@@ -21,8 +21,10 @@ services:
     restart: unless-stopped
 
     # 用端口映射而不是 host 网络：这样 Docker 管理界面里能看到端口号
+    # 只绑局域网 IP，理由见 docker-compose.yml 里的说明（IPv6 没有 NAT，
+    # 绑 0.0.0.0 等于把后台挂到公网上）。
     ports:
-      - "${PORT:-8899}:${PORT:-8899}"
+      - "${HOST_IP:?必须填这台机器的局域网 IP}:${PORT:-8899}:${PORT:-8899}"
 
     environment:
       - PORT=${PORT:-8899}

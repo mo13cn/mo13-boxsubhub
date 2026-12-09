@@ -25,8 +25,9 @@ services:
     labels:
       - com.centurylinklabs.watchtower.enable=true
 
+    # 只绑局域网 IP，理由见 docker-compose.yml 里的说明
     ports:
-      - "${PORT:-8899}:${PORT:-8899}"
+      - "${HOST_IP:?必须填这台机器的局域网 IP}:${PORT:-8899}:${PORT:-8899}"
 
     environment:
       - PORT=${PORT:-8899}

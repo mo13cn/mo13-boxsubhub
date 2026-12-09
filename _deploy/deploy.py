@@ -140,11 +140,15 @@ def main():
     print(out.strip() or err.strip())
 
     time.sleep(3)
+    # 健康检查不能打 127.0.0.1：compose 里端口绑的是 ${HOST_IP}，
+    # 回环地址根本没人监听，会误报「无响应」。先试 HOST_IP，不行再退回回环。
+    probe_host = env.get("HOST_IP", "").strip() or "127.0.0.1"
     code, out, err = run(
         cli,
         "docker ps --filter name=mo13-boxsubhub --format '{{.Names}}  {{.Status}}  {{.Image}}'; "
-        "echo '--- health ---'; curl -s -m 5 http://127.0.0.1:%s/health || echo 'health 无响应'"
-        % env.get("PORT", "8899"),
+        "echo '--- 端口监听 ---'; ss -lntp 2>/dev/null | grep ':%s ' || echo '没在监听！'; "
+        "echo '--- health ---'; curl -s -m 5 http://%s:%s/health || echo 'health 无响应'"
+        % (env.get("PORT", "8899"), probe_host, env.get("PORT", "8899")),
         sudo=True,
     )
     print(out.strip() or err.strip())
