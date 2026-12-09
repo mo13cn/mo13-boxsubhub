@@ -741,11 +741,11 @@ function renderModes(){
     const s = S && S.subs.find(x=>x.enabled && x.alive !== false);
     t = s ? '推「' + s.name + '」这一个源' : '推当前启用、检测能用的那一个源';
   }
-  // 多仓不是每家都吃得下：NewBox 会当单仓解析变成空订阅，影视仓干脆推不动。
+  // 多仓不是每家都能远程喂进去：NewBox 会当单仓解析变成空订阅，影视仓干脆推不动。
   // 到底怎么处理由服务端按它的 script.js 认出来的变种决定，这里只提一句，不替它下结论
   const dev = picked && S && S.devices ? S.devices.find(x => (x.ip + ':' + x.port) === picked) : null;
   if(dev && /tvbox|clan|newbox/i.test(dev.family || '') && pmode === 'multi'){
-    t += ' · 这台是 ' + (dev.app || 'TVBox') + ' 系，多仓不一定吃得下，以推完电视上的结果为准';
+    t += ' · 这台是 ' + (dev.app || 'TVBox') + ' 系，多仓能不能远程推进去不一定，以推完电视上的结果为准';
   }
   tip.textContent = t;
 }
