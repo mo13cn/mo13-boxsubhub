@@ -827,13 +827,26 @@ async function pushTo(target, url, name, family) {
   if (clan) {
     const kind = await clanKind(target);
     if (kind === 'ysc') {
-      // 影视仓系：/action 只认 do=push（设当前接口），没有 sub_add 这套订阅管理
-      steps = [{ do: 'push', url }];
-      variant = '影视仓系（push 设接口）';
-    } else {
-      steps = [{ do: 'sub_add', url, type: '0', name: name || '' }];
-      variant = 'NewBox 系（sub_add 加订阅）';
+      // 影视仓系：把 6.2.10 的 /action 分发器从 dex 里反出来核对过，它只认六个 do ——
+      //   push        → 推「播放地址」，配置地址会被当成影片丢进详情页去播
+      //   api         → 空壳，回 ok 但不落地（两个 case 之间连一次方法调用都没有）
+      //   pushStore   → 回 ok，但「线路」列表不增不减，重启后配置也没变
+      //   livePush / pushAliToken / search / castYSC → 跟推配置无关
+      // 2026-12-09 在当贝 X3 + 6.2.10 上三路实测（同址复推、换全新地址推、强制重启复核）全是空转，
+      // 所以这里不再假装成功，直接把地址给出去，让人在电视上点「配置」填一次。
+      return {
+        ok: false,
+        manual: true,
+        target,
+        name,
+        text: url,
+        variant: '影视仓系（只能手工配置）',
+        error: '影视仓这版没法远程下发，它的远程接口只认「推播放地址」。请在电视上点「配置」，把 ' + url + ' 填进去点确定，就会弹「选择线路」',
+        steps: []
+      };
     }
+    steps = [{ do: 'sub_add', url, type: '0', name: name || '' }];
+    variant = 'NewBox 系（sub_add 加订阅）';
   } else {
     steps = [{ do: 'push', url }];
     variant = 'FongMi（push）';
@@ -928,7 +941,7 @@ function state() {
     // 面板上展示用的「源码范围」，别拿 probePorts 的首尾去拼 ——
     // 用户自定义了 devicePort 之后，首尾会跨到 8899 之类的完全无关的数上去。
     probeSpan: [PORT_FIRST, PORT_LAST],
-    version: '1.4.3'
+    version: '1.4.5'
   };
 }
 
@@ -1071,8 +1084,8 @@ async function handler(req, res) {
       // clan 系里也要分两种：
       //   NewBox 只有「一条订阅 = 一个配置地址」这一种加法，给它多仓地址会当单仓解析，
       //           生成一条以 IP 命名的空订阅，点进去就是「嗅探错误」→ 只能推打包；
-      //   影视仓 认 push 设接口，多仓地址喂进去会正常弹出「选择线路」让用户挑源，
-      //           2026-12-09 在投影 6.2.10 上实测通过，所以不该盲降级。
+      //   影视仓的远程接口推不动配置（2026-12-09 实测，详见 pushTo 里的注释），
+      //           推什么都得人去电视上填，所以也不该假装多仓推成功。
       // 变种靠 clanKind() 读它自己的 script.js 认，认不出来时按 NewBox 走（保守）。
       if (clan && mode === 'multi') {
         const kind = await clanKind(target);

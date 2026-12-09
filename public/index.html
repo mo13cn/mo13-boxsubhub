@@ -147,6 +147,8 @@ button:disabled{opacity:.5}
   max-width:88vw;text-align:center;
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
+/* 需要读一整句话的提示（比如「去电视上填这个地址」）用方角多行版，药丸形状装不下 */
+.toast.tall{border-radius:12px;max-width:min(560px,88vw);text-align:left;line-height:1.6;padding:13px 16px}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -246,7 +248,7 @@ button:disabled{opacity:.5}
       <button class="ghost" id="btnScan" onclick="scanDevices(1)">重新扫描</button>
     </div>
     <div class="devlist" id="devlist"></div>
-    <div class="tip" style="margin-top:6px">电视上的播放器要处于可接收状态才推得进去：NewBox/TVBox 先打开「订阅 → 新增订阅」，FongMi 先打开它自己的推送页。没打开就是扫不到、或者推了没反应。</div>
+    <div class="tip" style="margin-top:6px">电视上的播放器要处于可接收状态才推得进去：NewBox/TVBox 先打开「订阅 → 新增订阅」，FongMi 先打开它自己的推送页。没打开就是扫不到、或者推了没反应。影视仓例外：它的远程接口推不动配置，只能上电视手工填一次。</div>
 
     <div class="rowhead" style="margin-top:16px">推送什么</div>
     <div class="modes" id="modes">
@@ -287,9 +289,10 @@ button:disabled{opacity:.5}
 let S = null;
 let editing = null;   // 正在修改的源 id；null 表示这次是「添加」
 
-function toast(msg, ms){
+function toast(msg, ms, tall){
   const t = document.getElementById('toast');
   t.textContent = msg;
+  t.classList.toggle('tall', !!tall);
   t.classList.add('on');
   clearTimeout(t._h);
   t._h = setTimeout(()=>t.classList.remove('on'), ms || 2600);
@@ -660,10 +663,11 @@ function renderModes(){
     const s = S && S.subs.find(x=>x.enabled && x.alive !== false);
     t = s ? '推「' + s.name + '」这一个源' : '推当前启用、检测能用的那一个源';
   }
-  // 设备是 TVBox/NewBox 系时，多仓会被自动改成打包，先把话说在前面
+  // 多仓不是每家都吃得下：NewBox 会当单仓解析变成空订阅，影视仓干脆推不动。
+  // 到底怎么处理由服务端按它的 script.js 认出来的变种决定，这里只提一句，不替它下结论
   const dev = picked && S && S.devices ? S.devices.find(x => (x.ip + ':' + x.port) === picked) : null;
   if(dev && /tvbox|clan|newbox/i.test(dev.family || '') && pmode === 'multi'){
-    t += ' · 这台是 ' + (dev.app || 'TVBox') + '，多仓地址它当单仓解析会变空订阅，实际会改推打包';
+    t += ' · 这台是 ' + (dev.app || 'TVBox') + ' 系，多仓不一定吃得下，以推完电视上的结果为准';
   }
   tip.textContent = t;
 }
@@ -696,7 +700,8 @@ async function doPush(){
       closeAll();
       load().catch(()=>{});
     } else {
-      toast(r.error || r.msg || '推送失败', 5000);
+      // 影视仓这类只能手工配的设备，提示里带整条地址，给足阅读时间
+      toast(r.error || r.msg || '推送失败', r.manual ? 12000 : 5000, r.manual);
     }
   }catch(e){
     toast('推送失败', 3000);
