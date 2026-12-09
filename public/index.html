@@ -304,12 +304,10 @@ button:disabled{opacity:.5}
 
 <script>
 let S = null;
-// 页脚链接。仓库 mo13cn/mo13-boxsubhub 目前是私有的，直接链过去别人看到的是 404，
-// 所以先链到主页（主页是公开的）。等仓库转公开，把下面两行换成：
-//   PROJECT_URL = 'https://github.com/mo13cn/mo13-boxsubhub'
-//   PROJECT_LABEL = '项目地址'
-const PROJECT_URL = 'https://github.com/mo13cn';
-const PROJECT_LABEL = 'GitHub';
+// 页脚链接。仓库已经转公开，直接链仓库页。留个空值分支是为了给自建/改名的
+// 部署留条路：把 PROJECT_URL 清空，页脚就只显示版本号，不留死链。
+const PROJECT_URL = 'https://github.com/mo13cn/mo13-boxsubhub';
+const PROJECT_LABEL = '项目地址';
 let editing = null;   // 正在修改的源 id；null 表示这次是「添加」
 
 function toast(msg, ms, tall){

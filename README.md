@@ -24,11 +24,15 @@
 ```bash
 git clone https://github.com/mo13cn/mo13-boxsubhub.git
 cd mo13-boxsubhub
-cp .env.example .env      # 填上你自己的地址与凭据
+cp .env.example .env      # 至少要填 HOST_IP（本机局域网 IP）
 docker compose up -d --build
 ```
 
-（仓库目前是私有的，`clone` 会要求登录一个有权限的 GitHub 账号。）
+（仓库是公开的，直接 clone 即可，不需要账号。）
+
+`.env` 里 **`HOST_IP` 必须填这台机器的局域网 IP**（例如 `192.168.1.10`）。
+留空虽然会自动探测，但容器里只有一张 `172.x` 的 Docker 网卡，程序会主动跳过这一段并回落成
+`127.0.0.1`——生成的配置地址填进电视是打不开的。这是这套东西最容易踩的一个坑。
 
 启动后日志会打印实际访问地址：
 
@@ -47,7 +51,7 @@ docker logs mo13-boxsubhub | head -10
 | `PORT` | 服务端口，默认 8899 |
 | `PASSWORD` | 访问密码，**不写则用默认 `admin123`**；写成空值 `PASSWORD=` 表示不要密码 |
 | `STRICT_PORT` | 设为 `1` 时端口被占就直接报错退出，不再自动换端口；默认关闭 |
-| `HOST_IP` | 对外通告的本机 IP，**留空则自动探测网卡** |
+| `HOST_IP` | 对外通告的本机局域网 IP，**用 docker 时必填**；留空会探到容器的 `172.x` 被跳过，最后回落成 `127.0.0.1` |
 | `DEVICE_IP` / `DEVICE_PORT` | 播放器的 Web 服务地址，用于推送；可留空，用自动发现 |
 | `PROBE_PORTS` | 自动发现扫哪些端口，默认 `9978-9998`。范围按源码定（见下），播放器的 Web 服务口会自己往后漂 |
 | `AUTO_CHECK_HOURS` | 自动巡检间隔（小时），0 关闭 |
