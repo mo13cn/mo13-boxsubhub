@@ -928,7 +928,7 @@ function state() {
     // 面板上展示用的「源码范围」，别拿 probePorts 的首尾去拼 ——
     // 用户自定义了 devicePort 之后，首尾会跨到 8899 之类的完全无关的数上去。
     probeSpan: [PORT_FIRST, PORT_LAST],
-    version: '1.4.2'
+    version: '1.4.3'
   };
 }
 
