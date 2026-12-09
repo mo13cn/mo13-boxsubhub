@@ -51,3 +51,12 @@ Thumbs.db
 _deploy/gh_check.py
 _deploy/gh_create_repo.py
 _deploy/dbg*.mjs
+
+# ---- 一次性调试脚本：需要时临时写，用完删，不要入库 ----
+# 拉文件、扫端口、截图、远端执行这类工具跟使用者无关，
+# 还会把作者本机的 NAS 路径带进公开仓库。
+_deploy/pull_*.py
+_deploy/rsh*.py
+_deploy/shot*.py
+_deploy/scan*.py
+_deploy/probe*.py
