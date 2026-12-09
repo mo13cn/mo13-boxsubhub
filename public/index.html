@@ -127,6 +127,9 @@ button:disabled{opacity:.5}
 /* 风险声明：弹窗里和页面底部共用 */
 .notice{font-size:11.5px;line-height:1.6;color:var(--sub);background:var(--bg);border:1px dashed var(--line);border-radius:9px;padding:9px 11px;margin-top:12px}
 .notice.foot{margin:14px 0 4px;border-style:solid;border-color:var(--line);background:transparent;padding:0;border:none;text-align:center;font-size:11px;line-height:1.7}
+.proj{margin:2px 0 6px;text-align:center;font-size:11px;color:var(--sub);opacity:.75}
+.proj a{color:inherit;text-decoration:none;border-bottom:1px dashed currentColor}
+.proj a:hover{color:var(--accent);opacity:1}
 .mask{position:fixed;inset:0;background:rgba(8,10,16,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:50;backdrop-filter:blur(2px)}
 .mask.on{display:flex}
 .dlg{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:86vh;overflow:auto}
@@ -192,6 +195,8 @@ button:disabled{opacity:.5}
     所有订阅地址由使用者自行填写，请确认来源合法；第三方接口能不能用、合不合法，与本工具无关。<br>
     严禁将本工具用于传播违法违规内容，因使用第三方配置产生的一切后果由使用者自行承担。
   </div>
+  <!-- 版本号 + 项目地址。仓库还没建好之前 PROJECT_URL 是空的，这里就只显示版本号，不留死链 -->
+  <div class="proj" id="proj"></div>
 </div>
 
 <div class="mask" id="maskAdd">
@@ -299,6 +304,9 @@ button:disabled{opacity:.5}
 
 <script>
 let S = null;
+// 项目地址：仓建好之后把地址填在这里（一行就够），页脚才会长出链接。
+// 留空 = 只显示版本号，不给用户一个打不开的死链。
+const PROJECT_URL = '';
 let editing = null;   // 正在修改的源 id；null 表示这次是「添加」
 
 function toast(msg, ms, tall){
@@ -357,9 +365,21 @@ async function load(){
   S = await api('/api/state');
   render();
 }
+function renderFoot(){
+  const el = document.getElementById('proj');
+  if(!el) return;
+  const ver = (S && S.version) ? 'v' + S.version : '';
+  // 有地址才给链接；没地址就只留一行版本号，别让人点一个 404
+  el.innerHTML = 'mo13-boxsubhub ' + ver +
+    (PROJECT_URL
+      ? ' · <a href="' + esc(PROJECT_URL) + '" target="_blank" rel="noopener noreferrer">项目地址</a>'
+      : '');
+}
+
 function render(){
   const st = document.getElementById('stat');
   st.textContent = S.subs.length + ' 个源 · ' + (S.settings.lastCheck ? timeAgo(S.settings.lastCheck) : '未检测');
+  renderFoot();
   document.getElementById('murl').textContent = S.multiUrl;
   document.getElementById('purl').textContent = S.mergedUrl;
   const ptip = document.getElementById('ptip');
