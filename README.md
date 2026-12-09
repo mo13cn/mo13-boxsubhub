@@ -44,6 +44,35 @@ docker logs mo13-boxsubhub | head -10
 空密码等于把后台挂出去）。进去后在「设置 → 访问密码」改掉，改完当前会话不会被踢出去。
 同一来源连续输错 5 次会锁 30 秒。
 
+## 只用 compose 部署（不需要源码）
+
+不想拷源码、不想在部署机上装 git，只要一段 YAML 就行 —— 用仓库根目录的
+[`compose.deploy.yml`](compose.deploy.yml)：
+
+```bash
+HOST_IP=192.168.1.100 docker compose -f compose.deploy.yml up -d
+```
+
+它和 `docker-compose.yml` 的区别只有一处：把 `build.context` 写成了仓库地址，
+所以 Docker 自己会去 clone 再构建，当前目录不需要有任何文件：
+
+```yaml
+build:
+  context: https://github.com/mo13cn/mo13-boxsubhub.git#main
+```
+
+飞牛 / 群晖 / Portainer 这类带「新建项目 → Compose」的界面，直接把文件内容粘进去，
+在环境变量那栏填一个 `HOST_IP` 就能起。
+
+升级就是再执行一次同样的命令（会重新拉代码构建）：
+
+```bash
+HOST_IP=192.168.1.100 docker compose -f compose.deploy.yml up -d --build
+```
+
+`HOST_IP` 在这份文件里用的是 `${HOST_IP:?...}` 写法，**不填会直接报错停下**，
+而不是悄悄回落成 `127.0.0.1` 再让你去电视上排查为什么打不开。
+
 `.env` 里可配的项：
 
 | 变量 | 说明 |
@@ -299,7 +328,8 @@ server = AndServer.webServer(instance).port(12345).timeout(60, TimeUnit.SECONDS)
 ├── server.js              后端，零第三方依赖
 ├── public/index.html      管理界面（单页）
 ├── Dockerfile
-├── docker-compose.yml
+├── docker-compose.yml     有源码时用（build: .）
+├── compose.deploy.yml     没源码时用（从仓库地址构建）
 ├── .env.example           配置模板（真实值放 .env）
 └── _deploy/
     ├── deploy.py          上传 + 重建容器

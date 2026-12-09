@@ -1,0 +1,47 @@
+# ============================================================
+#  单文件部署 —— 这台机器上不需要源码，也不需要任何脚本
+#
+#    HOST_IP=192.168.1.100 docker compose -f compose.deploy.yml up -d
+#
+#  或者把它整段粘进 Docker 管理界面（飞牛 / 群晖 / Portainer）的
+#  「新建项目 → Compose」里，在环境变量那栏填 HOST_IP。
+#
+#  跟仓库自带的 docker-compose.yml 的区别只有一个：
+#  那个写的是 build: . ，要求当前目录就有源码；
+#  这里把 context 写成仓库地址，Docker 自己去 clone 再构建。
+#  所以只要这一个文件就能把服务跑起来，之后升级重新 up 一次即可。
+# ============================================================
+
+services:
+  mo13-boxsubhub:
+    build:
+      context: https://github.com/mo13cn/mo13-boxsubhub.git#main
+    image: mo13-boxsubhub:latest
+    container_name: mo13-boxsubhub
+    restart: unless-stopped
+
+    # 用端口映射而不是 host 网络：这样 Docker 管理界面里能看到端口号
+    ports:
+      - "${PORT:-8899}:${PORT:-8899}"
+
+    environment:
+      - PORT=${PORT:-8899}
+      # 映射是写死的，所以端口被占时直接报错退出，不要偷偷自增到 8900 ——
+      # 那样外面的 8899 就指向空气，界面还显示正常
+      - STRICT_PORT=1
+
+      # ⚠ 必填。用 :? 语法，不填就直接报错停下，而不是悄悄回落成 127.0.0.1。
+      #   原因：容器里只有一张 172.x 的 Docker 网卡，程序会主动跳过这一段，
+      #   最后探到 127.0.0.1 —— 拼出来的配置地址填进电视是打不开的。
+      - HOST_IP=${HOST_IP:?必须填这台机器的局域网 IP，例如 HOST_IP=192.168.1.100}
+
+      # 下面都可留空，留空则用管理页「设置」里填的值或自动发现
+      - DEVICE_IP=${DEVICE_IP:-}
+      - DEVICE_PORT=${DEVICE_PORT:-9978}
+      - PROBE_PORTS=${PROBE_PORTS:-9978-9998}
+      - AUTO_CHECK_HOURS=${AUTO_CHECK_HOURS:-1}
+      - TZ=Asia/Shanghai
+
+    volumes:
+      # 订阅清单、设备识别结果、访问密码都在这里，别删
+      - ./data:/data
