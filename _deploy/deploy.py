@@ -14,18 +14,24 @@ import time
 import paramiko
 
 LOCAL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REMOTE = "/volume1/docker/boxsubhub"
 
+# 部署机上放代码的目录，**不在仓库里写死** —— 那是各人 NAS 的私有目录结构，
+# 写进来别人 clone 下来会往一个自己不存在的路径传，同时也把自己的盘符结构
+# 公开在仓库里。改成从 .env 的 REMOTE_DIR 读；不填就落到部署用户的 home 下。
+REMOTE_DIR_KEY = "REMOTE_DIR"
+
+# 要下发的文件（相对项目根目录）。目标路径在连上机器后再拼，
+# 因为默认值依赖对端的 $HOME。
 FILES = [
-    ("server.js", REMOTE + "/server.js"),
-    ("public/index.html", REMOTE + "/public/index.html"),
-    ("Dockerfile", REMOTE + "/Dockerfile"),
-    ("docker-compose.yml", REMOTE + "/docker-compose.yml"),
-    ("README.md", REMOTE + "/README.md"),
+    "server.js",
+    "public/index.html",
+    "Dockerfile",
+    "docker-compose.yml",
+    "README.md",
 ]
 
 # 只下发运行参数，NAS 凭据留在本机
-REMOTE_ENV_KEYS = ["HOST_IP", "PORT", "DEVICE_IP", "DEVICE_PORT", "AUTO_CHECK_HOURS"]
+REMOTE_ENV_KEYS = ["HOST_IP", "PORT", "DEVICE_IP", "DEVICE_PORT", "AUTO_CHECK_HOURS", "CHECK_UPDATE"]
 
 
 def load_env(path):
@@ -92,13 +98,28 @@ def main():
     cli.connect(host, port=port, username=user, password=pwd, timeout=20)
     print("已连接")
 
-    code, out, err = run(cli, "mkdir -p %s/public %s/data" % (REMOTE, REMOTE), sudo=True)
+    # 目标目录：优先用 .env 里的 REMOTE_DIR，没配就落到对端 $HOME/mo13-boxsubhub。
+    # 一定要在对端解出 $HOME —— 在本地 expanduser 得到的是本机的家目录，不是 NAS 的。
+    remote = env.get(REMOTE_DIR_KEY, "").strip()
+    if remote:
+        print("目标目录 %s（来自 .env 的 %s）" % (remote, REMOTE_DIR_KEY))
+    else:
+        code, oh, eh = run(cli, 'printf %s "$HOME"', sudo=False)
+        home = (oh or "").strip()
+        if code or not home:
+            print("读不到对端 $HOME，请在 .env 里加一行 %s=<目标目录>" % REMOTE_DIR_KEY)
+            return 2
+        remote = home + "/mo13-boxsubhub"
+        print("目标目录 %s（.env 没配 %s，用对端家目录）" % (remote, REMOTE_DIR_KEY))
+
+    code, out, err = run(cli, "mkdir -p %s/public %s/data" % (remote, remote), sudo=True)
     if code:
         print("建目录失败", out, err)
         return 1
 
     sftp = cli.open_sftp()
-    for src, dst in FILES:
+    for src in FILES:
+        dst = remote + "/" + src
         lp = os.path.join(LOCAL, src.replace("/", os.sep))
         print("上传 %-22s %6d B" % (src, os.path.getsize(lp)))
         sftp.put(lp, dst)
@@ -107,14 +128,14 @@ def main():
     lines = ["# 由 deploy.py 自动生成，只含运行参数"] + [
         "%s=%s" % (k, env[k]) for k in REMOTE_ENV_KEYS if env.get(k) not in (None, "")
     ]
-    with sftp.open(REMOTE + "/.env", "w") as f:
+    with sftp.open(remote + "/.env", "w") as f:
         f.write("\n".join(lines) + "\n")
     print("上传 %-22s %6d B（不含 NAS 凭据）" % (".env", len("\n".join(lines))))
     sftp.close()
 
     print("--- 重建容器 ---")
     code, out, err = run(
-        cli, "cd %s && docker compose up -d --build 2>&1 | tail -30" % REMOTE, sudo=True, timeout=600
+        cli, "cd %s && docker compose up -d --build 2>&1 | tail -30" % remote, sudo=True, timeout=600
     )
     print(out.strip() or err.strip())
 

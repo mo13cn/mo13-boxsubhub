@@ -424,6 +424,10 @@ Update session completed  failed=0 scanned=1 skipped=0 updated=1
 （拉 APK、扫端口、截图、远端执行）没有进仓库——它们跟使用者无关，
 还会把作者本机的路径带上。
 
+`deploy.py` 把代码传到目标机的哪个目录，由 `.env` 里的 `REMOTE_DIR` 决定；
+不填就落到目标机登录用户家目录下的 `mo13-boxsubhub`（`$HOME/mo13-boxsubhub`）。
+仓库里不写任何人的具体路径 —— 那是各人 NAS 的私有结构，写死别人 clone 下来就跑不通。
+
 ## 发布前务必自检
 
 ```bash
