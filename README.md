@@ -161,7 +161,7 @@ HOST_IP=192.168.1.100 docker compose -f compose.registry.yml up -d
 | 标签 | 说明 |
 |---|---|
 | `latest` | 跟着 `main` 走，Watchtower 盯的就是它 |
-| `v1.4.7` | 版本号，取自 `server.js` 里的 `APP_VERSION`，发布后固定不变 |
+| `v1.4.8` | 版本号，取自 `server.js` 里的 `APP_VERSION`，发布后固定不变 |
 | `sha-dabe393` | 对应提交，要精确回退时用这个 |
 
 版本号只在 `server.js` 的 `APP_VERSION` 里定义一处，面板显示、上游比对、CI 打标签全都读它，
@@ -209,7 +209,7 @@ Update session completed  failed=0 scanned=1 skipped=0 updated=1
 - **有延迟**。`WATCHTOWER_POLL_INTERVAL` 默认 86400 秒（一天一次）。
   想当天就升，改成 `300`；或者手动 `docker compose -f compose.registry.yml pull && up -d`。
 - **会自动回滚吗？不会**。镜像坏了就是坏了，得自己指定旧标签回去：
-  `image: ghcr.io/mo13cn/mo13-boxsubhub:v1.4.7` 再 `up -d`（换成你想退到的那个版本）。
+  `image: ghcr.io/mo13cn/mo13-boxsubhub:v1.4.8` 再 `up -d`（换成你想退到的那个版本）。
   所以**大版本升级前先备份 `./data`** —— 里面的 `data.json` 就是全部家当。
 - **需要部署机能访问 ghcr.io**。国内直连偶尔会慢，拉不动就在 Docker 里配镜像加速。
 

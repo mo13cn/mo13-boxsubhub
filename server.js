@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const https = require('https');
 
 // 版本号只在这里定义一处：面板显示、上游版本比对、CI 打标签都读它。
-const APP_VERSION = '1.4.7';
+const APP_VERSION = '1.4.8';
 
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const BASE_PORT = parseInt(process.env.PORT || '8899', 10);
