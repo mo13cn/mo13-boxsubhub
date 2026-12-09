@@ -304,9 +304,12 @@ button:disabled{opacity:.5}
 
 <script>
 let S = null;
-// 项目地址：仓建好之后把地址填在这里（一行就够），页脚才会长出链接。
-// 留空 = 只显示版本号，不给用户一个打不开的死链。
-const PROJECT_URL = '';
+// 页脚链接。仓库 mo13cn/mo13-boxsubhub 目前是私有的，直接链过去别人看到的是 404，
+// 所以先链到主页（主页是公开的）。等仓库转公开，把下面两行换成：
+//   PROJECT_URL = 'https://github.com/mo13cn/mo13-boxsubhub'
+//   PROJECT_LABEL = '项目地址'
+const PROJECT_URL = 'https://github.com/mo13cn';
+const PROJECT_LABEL = 'GitHub';
 let editing = null;   // 正在修改的源 id；null 表示这次是「添加」
 
 function toast(msg, ms, tall){
@@ -372,7 +375,7 @@ function renderFoot(){
   // 有地址才给链接；没地址就只留一行版本号，别让人点一个 404
   el.innerHTML = 'mo13-boxsubhub ' + ver +
     (PROJECT_URL
-      ? ' · <a href="' + esc(PROJECT_URL) + '" target="_blank" rel="noopener noreferrer">项目地址</a>'
+      ? ' · <a href="' + esc(PROJECT_URL) + '" target="_blank" rel="noopener noreferrer">' + esc(PROJECT_LABEL || '项目地址') + '</a>'
       : '');
 }
 

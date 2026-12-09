@@ -22,11 +22,13 @@
 ## 快速开始
 
 ```bash
-git clone <repo>
-cd <repo>
+git clone https://github.com/mo13cn/mo13-boxsubhub.git
+cd mo13-boxsubhub
 cp .env.example .env      # 填上你自己的地址与凭据
 docker compose up -d --build
 ```
+
+（仓库目前是私有的，`clone` 会要求登录一个有权限的 GitHub 账号。）
 
 启动后日志会打印实际访问地址：
 
