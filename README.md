@@ -121,6 +121,59 @@ server = AndServer.webServer(instance).port(12345).timeout(60, TimeUnit.SECONDS)
 > 否则拼出来的 `/m.json` 地址播放器访问不到。程序会跳过 `172.17–172.31` 这些 Docker 网段，
 > 但还是建议直接填死。
 
+## 镜像部署 + 自动升级
+
+上面两种方式都要在部署机上构建，慢且吃内存。仓库里还有第三种：
+每次推 `main`，GitHub Actions 会自动构建镜像推到 ghcr，
+部署机只管拉 —— 配合 [Watchtower](https://github.com/containrrr/watchtower) 就能自动升级。
+
+```bash
+HOST_IP=192.168.1.100 docker compose -f compose.registry.yml up -d
+```
+
+镜像地址 `ghcr.io/mo13cn/mo13-boxsubhub`，标签有三个：
+
+| 标签 | 说明 |
+|---|---|
+| `latest` | 跟着 `main` 走，Watchtower 盯的就是它 |
+| `v1.4.7` | 版本号，取自 `server.js` 里的 `APP_VERSION`，发布后固定不变 |
+| `sha-dabe393` | 对应提交，要精确回退时用这个 |
+
+版本号只在 `server.js` 的 `APP_VERSION` 里定义一处，面板显示、上游比对、CI 打标签全都读它，
+不存在「两处版本号对不上」的情况。
+
+### Watchtower 的两处安全锁，缺一不可
+
+Watchtower 默认会把**它看到的所有容器**都升级一遍。NAS 上同时还跑着水表、影视、
+ERP 之类一堆东西，被它顺手升掉就是灾难。所以 `compose.registry.yml` 里刻意写了两处：
+
+```yaml
+services:
+  mo13-boxsubhub:
+    labels:
+      - com.centurylinklabs.watchtower.enable=true   # ① 给自己打标
+  watchtower:
+    environment:
+      - WATCHTOWER_LABEL_ENABLE=true                 # ② 让它只认带标的
+```
+
+**只写一处没有用**：只写 ① 是没用的，因为 Watchtower 没开「只认带标的」模式时根本不看标签；
+只写 ② 则一个容器都不会升。两处同时在，范围才收窄到这一个服务。
+
+只想要面板提示、不想让它自动动手，把 `watchtower` 那个服务整段删掉即可 ——
+`compose.registry.yml` 里的 `mo13-boxsubhub` 单独拿出来也能跑，`labels` 留着无害。
+
+### 自动升级的边界
+
+- **只换镜像，不动数据**。`./data` 是宿主机上的卷，升级前后内容不变，
+  订阅清单、设备识别结果、访问密码都还在。
+- **有延迟**。`WATCHTOWER_POLL_INTERVAL` 默认 86400 秒（一天一次）。
+  想当天就升，改成 `300`；或者手动 `docker compose -f compose.registry.yml pull && up -d`。
+- **会自动回滚吗？不会**。镜像坏了就是坏了，得自己指定旧标签回去：
+  `image: ghcr.io/mo13cn/mo13-boxsubhub:v1.4.7` 再 `up -d`（换成你想退到的那个版本）。
+  所以**大版本升级前先备份 `./data`** —— 里面的 `data.json` 就是全部家当。
+- **需要部署机能访问 ghcr.io**。国内直连偶尔会慢，拉不动就在 Docker 里配镜像加速。
+
 ## 两种清单
 
 | | `/m.json`（打包） | `/mdc.json`（多仓） |
@@ -346,6 +399,7 @@ server = AndServer.webServer(instance).port(12345).timeout(60, TimeUnit.SECONDS)
 ├── Dockerfile
 ├── docker-compose.yml     有源码时用（build: .）
 ├── compose.deploy.yml     没源码时用（从仓库地址构建）
+├── compose.registry.yml   拉现成镜像 + Watchtower 自动升级
 ├── .env.example           配置模板（真实值放 .env）
 └── _deploy/
     ├── deploy.py          上传 + 重建容器

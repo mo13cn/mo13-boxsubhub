@@ -1,0 +1,61 @@
+# ============================================================
+#  镜像版部署 —— 自己不构建，直接拉 ghcr 上的镜像，并让 Watchtower 自动升级
+#
+#    HOST_IP=192.168.1.100 docker compose -f compose.registry.yml up -d
+#
+#  跟另外两份文件的区别：
+#    docker-compose.yml   有源码、自己构建
+#    compose.deploy.yml   没源码、从仓库地址构建
+#    这一份               不构建，直接拉现成镜像，并带自动升级
+#
+#  镜像由 GitHub Actions 在每次推 main 时构建：
+#  https://github.com/mo13cn/mo13-boxsubhub/actions
+# ============================================================
+
+services:
+  mo13-boxsubhub:
+    image: ghcr.io/mo13cn/mo13-boxsubhub:latest
+    container_name: mo13-boxsubhub
+    restart: unless-stopped
+
+    # ⚠ 这行是安全锁，别删。
+    # Watchtower 默认会把它看到的「所有」容器都升级一遍 —— 你这台机器上还跑着
+    # 水表、影视、ERP 之类一堆东西，被它顺手升掉就是灾难。
+    # 加上标签 + 下面的 WATCHTOWER_LABEL_ENABLE=true，它就只碰带这个标签的容器。
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+
+    ports:
+      - "${PORT:-8899}:${PORT:-8899}"
+
+    environment:
+      - PORT=${PORT:-8899}
+      - STRICT_PORT=1
+      # ⚠ 必填，不填直接报错停下（理由见 compose.deploy.yml 里的说明）
+      - HOST_IP=${HOST_IP:?必须填这台机器的局域网 IP，例如 HOST_IP=192.168.1.100}
+      - DEVICE_IP=${DEVICE_IP:-}
+      - DEVICE_PORT=${DEVICE_PORT:-9978}
+      - PROBE_PORTS=${PROBE_PORTS:-9978-9998}
+      - AUTO_CHECK_HOURS=${AUTO_CHECK_HOURS:-1}
+      - CHECK_UPDATE=${CHECK_UPDATE:-1}
+      - TZ=Asia/Shanghai
+
+    volumes:
+      # 订阅清单、设备识别结果、访问密码都在这里。
+      # 换成镜像部署不会动它，但升级前随手备份一下总没错。
+      - ./data:/data
+
+  watchtower:
+    image: nickfedor/watchtower:latest
+    container_name: watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      # 只升带上面那个标签的容器
+      - WATCHTOWER_LABEL_ENABLE=true
+      # 升完把旧镜像删掉，不然几个版本下来磁盘就满了
+      - WATCHTOWER_CLEANUP=true
+      # 检查间隔（秒），默认一天一次
+      - WATCHTOWER_POLL_INTERVAL=${WATCHTOWER_POLL_INTERVAL:-86400}
+      - TZ=Asia/Shanghai

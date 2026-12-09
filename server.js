@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const https = require('https');
 
 // 版本号只在这里定义一处：面板显示、上游版本比对、CI 打标签都读它。
-const APP_VERSION = '1.4.6';
+const APP_VERSION = '1.4.7';
 
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const BASE_PORT = parseInt(process.env.PORT || '8899', 10);
@@ -996,7 +996,11 @@ function fetchUpstream() {
       res.setEncoding('utf8');
       res.on('data', (d) => { if (buf.length < 300000) buf += d; });
       res.on('end', () => {
-        const mm = buf.match(/APP_VERSION\s*=\s*'(\d+\.\d+\.\d+)'/);
+        // 两种写法都认：新的 APP_VERSION = 'x.y.z'，旧的 version: 'x.y.z'。
+        // GitHub raw 有 5 分钟 CDN 缓存，刚推上去的那几分钟可能还发着旧格式，
+        // 只认新格式会让「检查更新」在刚发版时误报读不到版本号。
+        const mm = buf.match(/APP_VERSION\s*=\s*'(\d+\.\d+\.\d+)'/) ||
+                   buf.match(/version:\s*'(\d+\.\d+\.\d+)'/);
         if (!mm) return done('', '上游文件里没读出版本号');
         done(mm[1]);
       });
