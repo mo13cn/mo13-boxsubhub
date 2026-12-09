@@ -163,6 +163,20 @@ services:
 只想要面板提示、不想让它自动动手，把 `watchtower` 那个服务整段删掉即可 ——
 `compose.registry.yml` 里的 `mo13-boxsubhub` 单独拿出来也能跑，`labels` 留着无害。
 
+这一套是**实测过**的：在跑着好几个容器的 NAS 上起了一份隔离测试环境（独立容器名、
+独立端口），先用旧镜像 `v1.4.6` 冒充 `latest` 制造出「有新版」的状态。Watchtower 日志：
+
+```
+Found new image  container=wt-test-app image=ghcr.io/mo13cn/mo13-boxsubhub:latest new_id=f29850da7f79
+Started new container  container=wt-test-app
+Removing image  container_name=wt-test-app image_name=ghcr.io/...:latest
+Update session completed  failed=0 scanned=1 skipped=0 updated=1
+```
+
+关键数字是 **`scanned=1`** —— 机器上 4 个容器只扫了带标签的那一个。
+同机没打标签的容器、以及本项目的生产容器，镜像 ID 与启动时间前后完全一致，没被碰。
+升级后的容器 `/api/state` 报 `"version":"1.4.7"`，镜像换了、数据卷没动。
+
 ### 自动升级的边界
 
 - **只换镜像，不动数据**。`./data` 是宿主机上的卷，升级前后内容不变，
