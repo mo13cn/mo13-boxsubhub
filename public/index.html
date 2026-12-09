@@ -227,7 +227,7 @@ button:disabled{opacity:.5}
     <div class="field"><label>投影 IP</label><input id="setIp" placeholder="也可用上面的自动发现"></div>
     <div class="field"><label>FongMi 推送端口</label><input id="setPort" placeholder="9978" inputmode="numeric"></div>
     <div class="field"><label>自动巡检间隔（小时，0 = 关闭）</label><input id="setHour" placeholder="1" inputmode="numeric"></div>
-    <div class="field"><label>访问密码（留空 = 不设密码）</label><input id="setPwd" type="password" placeholder="设一个只有你知道的"></div>
+    <div class="field"><label>访问密码（留空 = 不改）</label><input id="setPwd" type="password" placeholder="改成只有你知道的" autocomplete="new-password"></div>
     <div class="dlg-actions">
       <button onclick="closeAll()">取消</button>
       <button class="primary" onclick="doSaveSet()">保存</button>
@@ -285,6 +285,18 @@ button:disabled{opacity:.5}
 
 <div class="toast" id="toast"></div>
 
+<!-- 登录：只有后端设了访问密码时才会弹出来，关不掉也点不掉，必须输对 -->
+<div class="mask" id="maskLogin">
+  <div class="dlg" style="max-width:340px">
+    <h3>需要密码</h3>
+    <div class="field"><label>访问密码</label><input id="loginPwd" type="password" placeholder="输入后台密码" autocomplete="current-password"></div>
+    <div class="tip" id="loginTip">后台设了访问密码，输一次就记住了。</div>
+    <div class="dlg-actions">
+      <button class="primary" onclick="doLogin()" id="btnLogin">进入</button>
+    </div>
+  </div>
+</div>
+
 <script>
 let S = null;
 let editing = null;   // 正在修改的源 id；null 表示这次是「添加」
@@ -300,8 +312,44 @@ function toast(msg, ms, tall){
 async function api(path, opt){
   const r = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opt||{}));
   const j = await r.json().catch(()=>({}));
-  if(r.status === 401){ toast('需要密码，请刷新重进'); throw new Error('auth'); }
+  if(r.status === 401){ showLogin(); throw new Error('auth'); }
   return j;
+}
+function showLogin(){
+  const m = document.getElementById('maskLogin');
+  if(!m.classList.contains('on')) m.classList.add('on');
+  const i = document.getElementById('loginPwd');
+  if(i && !i.value) setTimeout(()=>i.focus(), 60);
+}
+async function doLogin(){
+  const i = document.getElementById('loginPwd');
+  const tip = document.getElementById('loginTip');
+  const btn = document.getElementById('btnLogin');
+  const pwd = i.value;
+  if(!pwd){ tip.textContent = '先输密码'; return; }
+  btn.disabled = true; btn.textContent = '验证中…';
+  try{
+    // 这里不走 api()：密码错本来就是 401，走封装会被当成「未登录」再弹一次框
+    const r = await fetch('/api/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({password: pwd})
+    });
+    const j = await r.json().catch(()=>({}));
+    if(r.ok && j.ok){
+      document.getElementById('maskLogin').classList.remove('on');
+      i.value = '';
+      tip.textContent = '后台设了访问密码，输一次就记住了。';
+      toast('已进入');
+      await load();
+      if(typeof renderDevices === 'function'){ try{ renderDevices(); }catch(e){} }
+    } else {
+      tip.textContent = j.error || '密码不对';
+      i.select();
+    }
+  }catch(e){
+    tip.textContent = '连不上后台，检查网络';
+  }
+  btn.disabled = false; btn.textContent = '进入';
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -462,7 +510,8 @@ function openSet(){
   document.getElementById('setPwd').value = '';
   document.getElementById('maskSet').classList.add('on');
 }
-function closeAll(){ document.querySelectorAll('.mask').forEach(x=>x.classList.remove('on')); }
+// 登录框不参与「点空白处关掉」，否则一路 Esc 就绕过去了
+function closeAll(){ document.querySelectorAll('.mask').forEach(x=>{ if(x.id !== 'maskLogin') x.classList.remove('on'); }); }
 
 async function doAdd(){
   const name = document.getElementById('addName').value.trim();
@@ -510,6 +559,12 @@ async function doSaveSet(){
   if(pwd !== '') body.password = pwd;
   const r = await api('/api/settings', {method:'POST', body:JSON.stringify(body)});
   if(r.error){ toast(r.error); return; }
+  // 换了密码之后旧 cookie 立刻失效，不顺手换一次签会当场被踢去登录页
+  if(pwd){
+    try{
+      await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({password: pwd})});
+    }catch(e){}
+  }
   toast('已保存');
   closeAll();
   await load();
@@ -731,10 +786,16 @@ async function copyText(t, label){
 }
 
 document.querySelectorAll('.mask').forEach(m=>{
+  if(m.id === 'maskLogin') return;
   m.addEventListener('click', e=>{ if(e.target === m) closeAll(); });
 });
 
-load().catch(()=>{ document.getElementById('stat').textContent = '加载失败'; });
+// 密码框敲回车就当点了「进入」
+document.getElementById('loginPwd').addEventListener('keydown', e=>{
+  if(e.key === 'Enter'){ e.preventDefault(); doLogin(); }
+});
+
+load().catch(e=>{ if(!e || e.message !== 'auth') document.getElementById('stat').textContent = '加载失败'; });
 </script>
 </body>
 </html>

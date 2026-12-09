@@ -22,7 +22,9 @@ const PUB = path.join(__dirname, 'public');
 
 const DEFAULTS = {
   settings: {
-    password: process.env.PASSWORD || '',
+    // 新装默认就带密码：8899 通常是对外映射的，开着空密码等于把后台挂到公网上。
+    // 想改成自己的，进「设置 → 访问密码」改；确实不要密码就显式给 PASSWORD=（空值）。
+    password: process.env.PASSWORD === undefined ? 'admin123' : process.env.PASSWORD,
     // 不硬编码内网地址：由环境变量下发，或在管理页「设置」里填，
     // 也可以直接用「推送到电视」自动发现的设备。
     deviceIp: process.env.DEVICE_IP || '',
@@ -41,7 +43,8 @@ function load() {
   try {
     const d = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
     const s = Object.assign({}, DEFAULTS.settings, d.settings || {});
-    if (process.env.PASSWORD) s.password = process.env.PASSWORD;
+    // 环境变量一旦显式给出（哪怕是空值）就以它为准，否则用库里存的
+    if (process.env.PASSWORD !== undefined) s.password = process.env.PASSWORD;
     db = {
       settings: s,
       subs: Array.isArray(d.subs) ? d.subs : [],
@@ -86,6 +89,9 @@ let currentPort = BASE_PORT;
 function tokenOf(pwd) {
   return crypto.createHash('sha256').update('mo13-boxsubhub::' + pwd).digest('hex').slice(0, 32);
 }
+
+// 登录失败计数：只放内存，重启就清。key 是来源 IP
+const loginFails = new Map();
 
 function authed(req) {
   const pwd = db.settings.password;
@@ -986,7 +992,20 @@ async function handler(req, res) {
   if (p === '/api/login' && m === 'POST') {
     const b = await readBody(req);
     if (!db.settings.password) return json(res, { ok: true });
-    if (String(b.password || '') !== db.settings.password) return json(res, { ok: false, error: '密码不对' }, 401);
+    // 8899 一般是对外映射的，默认密码又是所有人都知道的那种。
+    // 同一来源连续猜错 5 次就锁 30 秒，别让人挂着字典慢慢磨。
+    const ip = req.socket.remoteAddress || '-';
+    const f = loginFails.get(ip) || { n: 0, until: 0 };
+    if (f.until > Date.now()) {
+      return json(res, { ok: false, error: '错太多次了，' + Math.ceil((f.until - Date.now()) / 1000) + ' 秒后再试' }, 429);
+    }
+    if (String(b.password || '') !== db.settings.password) {
+      f.n += 1;
+      if (f.n >= 5) { f.n = 0; f.until = Date.now() + 30000; }
+      loginFails.set(ip, f);
+      return json(res, { ok: false, error: '密码不对' }, 401);
+    }
+    loginFails.delete(ip);
     res.setHeader('Set-Cookie', 'my_token=' + tokenOf(db.settings.password) + '; Path=/; Max-Age=2592000; SameSite=Lax');
     return json(res, { ok: true });
   }
