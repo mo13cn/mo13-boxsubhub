@@ -84,6 +84,7 @@ HOST_IP=192.168.1.100 docker compose -f compose.deploy.yml up -d --build
 | `DEVICE_IP` / `DEVICE_PORT` | 播放器的 Web 服务地址，用于推送；可留空，用自动发现 |
 | `PROBE_PORTS` | 自动发现扫哪些端口，默认 `9978-9998`。范围按源码定（见下），播放器的 Web 服务口会自己往后漂 |
 | `AUTO_CHECK_HOURS` | 自动巡检间隔（小时），0 关闭 |
+| `CHECK_UPDATE` | 上游版本检查，默认开。面板会向 GitHub 读一次仓库里的版本号（只读，不发任何本地数据），缓存 6 小时；设 `0` 完全离线 |
 
 ### 端口为什么是 9978–9998
 
@@ -320,6 +321,21 @@ server = AndServer.webServer(instance).port(12345).timeout(60, TimeUnit.SECONDS)
 | `POST /api/import` | 导入（多仓 JSON / 数组 / 一行一个地址） |
 | `POST /api/settings` | 设备地址、巡检间隔、访问密码 |
 | `GET /api/export` | 导出备份 |
+
+## 版本与更新
+
+页脚的版本号后面会跟一个「检查更新」：点一下就去 GitHub 读一次仓库里的版本号，
+有新版本时会变成高亮的「上游 vX 可用」，点进去是仓库页。
+
+这是**唯一一处对外请求**，只读、不带任何本地数据，结果缓存 6 小时。
+`CHECK_UPDATE=0` 可完全关闭。它只负责**告诉你**有新版本，不会自己升级 ——
+升级动作永远由你决定：
+
+| 部署方式 | 怎么升级 |
+|---|---|
+| 源码 + `docker-compose.yml` | `docker compose up -d --build` |
+| `compose.deploy.yml`（从仓库构建） | 加 `--build` 再 `up -d` 一次 |
+| 镜像 + Watchtower | 流水线构建完成后自动升级，不用管 |
 
 ## 目录结构
 

@@ -40,6 +40,8 @@ services:
       - DEVICE_PORT=${DEVICE_PORT:-9978}
       - PROBE_PORTS=${PROBE_PORTS:-9978-9998}
       - AUTO_CHECK_HOURS=${AUTO_CHECK_HOURS:-1}
+      # 1 = 面板会去 GitHub 读一次版本号（只读，不上传数据）；0 = 完全离线
+      - CHECK_UPDATE=${CHECK_UPDATE:-1}
       - TZ=Asia/Shanghai
 
     volumes:

@@ -6,6 +6,10 @@ const path = require('path');
 const os = require('os');
 const net = require('net');
 const crypto = require('crypto');
+const https = require('https');
+
+// 版本号只在这里定义一处：面板显示、上游版本比对、CI 打标签都读它。
+const APP_VERSION = '1.4.6';
 
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const BASE_PORT = parseInt(process.env.PORT || '8899', 10);
@@ -947,8 +951,77 @@ function state() {
     // 面板上展示用的「源码范围」，别拿 probePorts 的首尾去拼 ——
     // 用户自定义了 devicePort 之后，首尾会跨到 8899 之类的完全无关的数上去。
     probeSpan: [PORT_FIRST, PORT_LAST],
-    version: '1.4.5'
+    version: APP_VERSION
   };
+}
+
+// ---- 上游版本检查 ----
+// 只用一次只读 GET 去 GitHub 读仓库里 server.js 的版本号，不上传任何东西，
+// 也不带 cookie、不带订阅清单。拿不到就当没查到，不影响其他功能。
+// 不想让它联网就设 CHECK_UPDATE=0。
+const UPDATE_SRC = 'https://raw.githubusercontent.com/mo13cn/mo13-boxsubhub/main/server.js';
+const UPDATE_ON = process.env.CHECK_UPDATE !== '0';
+const UPDATE_TTL = 6 * 60 * 60 * 1000;
+const REPO_URL = 'https://github.com/mo13cn/mo13-boxsubhub';
+let updateState = { at: 0, latest: '', err: '' };
+let updateBusy = null;
+
+function cmpVer(a, b) {
+  const pa = String(a).split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b).split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+function fetchUpstream() {
+  if (updateBusy) return updateBusy;
+  updateBusy = new Promise((resolve) => {
+    let settled = false;
+    const done = (latest, err) => {
+      if (settled) return;
+      settled = true;
+      updateState = { at: Date.now(), latest: latest || '', err: err || '' };
+      updateBusy = null;
+      resolve(updateState);
+    };
+    const req = https.get(UPDATE_SRC, { timeout: 8000, headers: { 'User-Agent': 'mo13-boxsubhub' } }, (res) => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        return done('', 'HTTP ' + res.statusCode);
+      }
+      let buf = '';
+      res.setEncoding('utf8');
+      res.on('data', (d) => { if (buf.length < 300000) buf += d; });
+      res.on('end', () => {
+        const mm = buf.match(/APP_VERSION\s*=\s*'(\d+\.\d+\.\d+)'/);
+        if (!mm) return done('', '上游文件里没读出版本号');
+        done(mm[1]);
+      });
+    });
+    req.on('timeout', () => { req.destroy(); done('', '连接超时'); });
+    req.on('error', (e) => done('', e.code || e.message));
+  });
+  return updateBusy;
+}
+
+async function updateInfo(force) {
+  const shape = () => ({
+    enabled: UPDATE_ON,
+    current: APP_VERSION,
+    latest: updateState.latest,
+    // 比当前版本新才算「有更新」，同级或更旧都不提示
+    newer: updateState.latest ? cmpVer(updateState.latest, APP_VERSION) > 0 : false,
+    url: REPO_URL,
+    error: updateState.err,
+    checkedAt: updateState.at
+  });
+  if (!UPDATE_ON) return shape();
+  if (!force && updateState.at && Date.now() - updateState.at < UPDATE_TTL) return shape();
+  await fetchUpstream();
+  return shape();
 }
 
 async function handler(req, res) {
@@ -1014,6 +1087,9 @@ async function handler(req, res) {
     if (!authed(req)) return json(res, { error: 'unauthorized' }, 401);
 
     if (p === '/api/state' && m === 'GET') return json(res, state());
+    // 上游有没有新版本。默认走缓存（6 小时），?force=1 强制现查一次，
+    // 给页脚那个「检查更新」用。
+    if (p === '/api/update' && m === 'GET') return json(res, await updateInfo(u.searchParams.get('force') === '1'));
 
     if (p === '/api/subs' && m === 'POST') {
       const b = await readBody(req);

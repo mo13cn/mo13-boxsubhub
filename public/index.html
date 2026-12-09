@@ -130,6 +130,8 @@ button:disabled{opacity:.5}
 .proj{margin:2px 0 6px;text-align:center;font-size:11px;color:var(--sub);opacity:.75}
 .proj a{color:inherit;text-decoration:none;border-bottom:1px dashed currentColor}
 .proj a:hover{color:var(--accent);opacity:1}
+/* 有新版时别藏在灰色小字里，给个主色 */
+.proj a.upd-new{color:var(--accent);border-bottom-color:var(--accent)}
 .mask{position:fixed;inset:0;background:rgba(8,10,16,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:50;backdrop-filter:blur(2px)}
 .mask.on{display:flex}
 .dlg{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:86vh;overflow:auto}
@@ -365,16 +367,45 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;'
 async function load(){
   S = await api('/api/state');
   render();
+  // 版本检查单独拿：它要走一次外网，不能拖慢主界面。失败就当没查到。
+  try { UPD = await api('/api/update'); } catch(e){ UPD = null; }
+  renderFoot();
 }
+
+// 上游版本状态。null 表示还没查成
+let UPD = null;
+
+async function checkUpd(force){
+  try {
+    UPD = await api('/api/update' + (force ? '?force=1' : ''));
+  } catch(e){
+    UPD = null;
+  }
+  renderFoot();
+  if(!force) return;
+  if(!UPD) return toast('检查更新失败，稍后再试');
+  if(!UPD.enabled) return toast('版本检查已关闭（CHECK_UPDATE=0）');
+  if(UPD.error) return toast('连不上 GitHub：' + UPD.error);
+  if(UPD.newer) return toast('上游有 v' + UPD.latest + '，比现在的 v' + UPD.current + ' 新');
+  toast('已经是最新的 v' + UPD.current);
+}
+
 function renderFoot(){
   const el = document.getElementById('proj');
   if(!el) return;
   const ver = (S && S.version) ? 'v' + S.version : '';
+  let h = 'mo13-boxsubhub ' + ver;
   // 有地址才给链接；没地址就只留一行版本号，别让人点一个 404
-  el.innerHTML = 'mo13-boxsubhub ' + ver +
-    (PROJECT_URL
-      ? ' · <a href="' + esc(PROJECT_URL) + '" target="_blank" rel="noopener noreferrer">' + esc(PROJECT_LABEL || '项目地址') + '</a>'
-      : '');
+  if(PROJECT_URL){
+    h += ' · <a href="' + esc(PROJECT_URL) + '" target="_blank" rel="noopener noreferrer">' + esc(PROJECT_LABEL || '项目地址') + '</a>';
+  }
+  if(UPD && UPD.enabled){
+    // 有新版就让它显眼；没新版也留个入口，方便手动确认
+    h += UPD.newer
+      ? ' · <a class="upd-new" href="' + esc(UPD.url) + '" target="_blank" rel="noopener noreferrer">上游 v' + esc(UPD.latest) + ' 可用</a>'
+      : ' · <a href="#" onclick="checkUpd(1);return false">检查更新</a>';
+  }
+  el.innerHTML = h;
 }
 
 function render(){
