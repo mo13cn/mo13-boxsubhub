@@ -1,0 +1,53 @@
+# ============================================================
+#  发布纪律：仓库只放代码，不放任何使用者数据
+#  加白名单式的谨慎没用（总有漏的），所以这里按「目录 + 文件名模式」双重兜底。
+# ============================================================
+
+# ---- 真实凭据：只在本机，永不入库 ----
+.env
+.env.*
+!.env.example
+_deploy/settings.local.py
+_deploy/secrets.json
+*.pem
+*.key
+id_rsa*
+*.p12
+*.jks
+*.keystore
+
+# ---- 运行时数据：含全部订阅源地址、设备识别结果与访问密码 ----
+data/
+*.local.json
+
+# ---- 调试抓取的临时产物（含内网 IP / 真实源地址）----
+_*.json
+_*.js
+_*.html
+_*.java
+_*.xml
+_*.txt
+_tmp/
+_shots/
+*.log
+
+# ---- 截图：含真实内网 IP 与设备信息 ----
+_deploy/shot_*.png
+_deploy/*.png
+*.apk
+*.apks
+*.xapk
+
+# ---- 依赖与本机环境 ----
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# ---- 个人工具：会碰 git 凭据 / 临时调试，不公开 ----
+_deploy/gh_check.py
+_deploy/gh_create_repo.py
+_deploy/dbg*.mjs

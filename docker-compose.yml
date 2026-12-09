@@ -1,0 +1,28 @@
+services:
+  mo13-boxsubhub:
+    build: .
+    image: mo13-boxsubhub:latest
+    container_name: mo13-boxsubhub
+    restart: unless-stopped
+    # 用端口映射而不是 host 网络：这样 docker 管理界面（飞牛/群晖/Portainer）里
+    # 能看到这个容器的端口号，不用去猜程序漂到哪去了。
+    # 映射是写死的，所以同时开 STRICT_PORT=1 让程序遇到端口占用时直接报错退出，
+    # 而不是悄悄自增到 8900 —— 那样外面的 8899 就指向空气，界面还显示正常。
+    ports:
+      - "${PORT:-8899}:${PORT:-8899}"
+    environment:
+      - PORT=${PORT:-8899}
+      - STRICT_PORT=1
+      # 端口映射模式下容器内网卡是 172.x，必须显式给出局域网 IP，
+      # 否则拼出来的 m.json 地址电视访问不到
+      - HOST_IP=${HOST_IP:-}
+      # 留空则用运行数据里保存的值，或在管理页「设置」里填
+      - DEVICE_IP=${DEVICE_IP:-}
+      - DEVICE_PORT=${DEVICE_PORT:-9978}
+      # 扫描哪些端口：播放器的 Web 服务口会自己往后找空闲位（源码里 FongMi 从 9978
+      # 一直找到 9998），所以默认扫整段 9978-9998。想加别的口就写 "9978-9998,12345"
+      - PROBE_PORTS=${PROBE_PORTS:-9978-9998}
+      - AUTO_CHECK_HOURS=${AUTO_CHECK_HOURS:-1}
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./data:/data
